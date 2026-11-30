@@ -8,6 +8,9 @@ from datetime import datetime
 url = 'https://web.archive.org/web/20230908091635/https://en.wikipedia.org/wiki/List_of_largest_banks'
 log_file = 'code_log.txt'
 csv_path = 'https://cf-courses-data.s3.us.cloud-object-storage.appdomain.cloud/IBMSkillsNetwork-PY0221EN-Coursera/labs/v2/exchange_rate.csv'
+csv_output = './Largest_banks_data.csv'
+database_name = 'Banks.db'
+table_name = 'Largest_banks'
 
 def log_progress(message):
     format = "%Y-%h-%d-%H:%M:%S"
@@ -19,6 +22,13 @@ def log_progress(message):
 def extract(url, table_index):
     tables = pd.read_html(url)
     table = tables[table_index]
+    
+    table = table.rename(
+        columns = {
+            'Market cap (US$ billion)':
+            'MC_USD_Billion'
+        }
+    )
     return table
 
 def transform(df, csv_path):
@@ -36,11 +46,22 @@ def transform(df, csv_path):
         'Rate'
     ].iloc[0]
 
-    df['Market_cap(EUR)'] = df.iloc[:,2] * EUR
-    df['Market_cap(GBP)'] = df.iloc[:,2] * GBP
-    df['Market_cap(INR)'] = df.iloc[:,2] * INR
+    df['MC_EUR_Billion'] = round(df.iloc[:,2] * EUR, 2)
+    df['MC_GBP_Billion'] = round(df.iloc[:,2] * GBP, 2)
+    df['MC_INR_Billion'] = round(df.iloc[:,2] * INR, 2)
+
     return df
+
+def load_to_csv(df, path):
+    df.to_csv(path, index = False)
+
+def load_to_db(df, db_name, table_name):
+    conn = sql.connect(db_name)
+    df.to_sql(table_name, conn, if_exists = 'replace', index = False)
+    conn.close()
 
 df = extract(url, 1)
 df = transform(df, csv_path)
+load_to_csv(df, csv_output)
+load_to_db(df, database_name, table_name)
 print(df)
