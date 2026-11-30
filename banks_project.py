@@ -5,19 +5,12 @@ from bs4 import BeautifulSoup as bs
 from datetime import datetime
 
 
-url = 'https://web.archive.org/web/20230908091635/https://en.wikipedia.org/wiki/List_of_largest_banks'
-log_file = 'code_log.txt'
-csv_path = 'https://cf-courses-data.s3.us.cloud-object-storage.appdomain.cloud/IBMSkillsNetwork-PY0221EN-Coursera/labs/v2/exchange_rate.csv'
-csv_output = './Largest_banks_data.csv'
-database_name = 'Banks.db'
-table_name = 'Largest_banks'
-
 def log_progress(message):
     format = "%Y-%h-%d-%H:%M:%S"
     now = datetime.now()
     timestamp = now.strftime(format)
-    with open(log_file, "a"):
-        write(timestamp, ' : ', message, '\n')
+    with open(log_file, "a") as f:
+        f.write(timestamp + ' : ' + message + '\n')
 
 def extract(url, table_index):
     tables = pd.read_html(url)
@@ -55,13 +48,50 @@ def transform(df, csv_path):
 def load_to_csv(df, path):
     df.to_csv(path, index = False)
 
-def load_to_db(df, db_name, table_name):
-    conn = sql.connect(db_name)
+def load_to_db(conn, df, db_name, table_name):
     df.to_sql(table_name, conn, if_exists = 'replace', index = False)
-    conn.close()
+
+
+def run_query(conn, db_name, query):
+        df = pd.read_sql(query, conn)
+        print(df)
+        return df
+
+url = 'https://web.archive.org/web/20230908091635/https://en.wikipedia.org/wiki/List_of_largest_banks'
+log_file = 'code_log.txt'
+csv_path = 'https://cf-courses-data.s3.us.cloud-object-storage.appdomain.cloud/IBMSkillsNetwork-PY0221EN-Coursera/labs/v2/exchange_rate.csv'
+csv_output = './Largest_banks_data.csv'
+database_name = 'Banks.db'
+table_name = 'Largest_banks'
+
+log_progress('Preliminaries complete. Initiating ETL process')
 
 df = extract(url, 1)
+
+log_progress('Data extraction complete. Initiating Transformation process')
+
 df = transform(df, csv_path)
+
+log_progress('Data transformation complete. Initiating Loading process')
+
 load_to_csv(df, csv_output)
-load_to_db(df, database_name, table_name)
-print(df)
+
+log_progress('Data saved to CSV file')
+
+conn = sql.connect(database_name)
+
+log_progress('SQL Connection initiated')
+
+load_to_db(conn, df, database_name, table_name)
+
+log_progress('Data loaded to Database as a table, Executing queries')
+
+run_query(conn, database_name, f"select * from {table_name} limit 5")
+
+log_progress('Process Complete')
+
+conn.close()
+
+log_progress('Server Connection closed')
+
+
